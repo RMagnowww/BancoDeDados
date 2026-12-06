@@ -91,14 +91,19 @@ Resultado      ← π Nome_Playlist (IDsPlaylists ⋈ Playlist)
 
 ---
 
-### Consulta 5 — Seleção e projeção
+### Consulta 5 — Seleção, projeção e junções
 
-**Pergunta:** Quais são os nomes artísticos dos artistas que têm contrato com a gravadora de ID 1?
+**Pergunta:** Quais são os nomes artísticos dos artistas que têm contrato com a gravadora "Sol Nascente Discos", acompanhados do nome da gravadora?
 
-**Operadores:** σ, π.
+**Operadores:** σ, π, equi-junção, junção natural.
 
 ```
-Resultado ← π Nome_Artistico (σ ID_Gravadora = 1 (Artista))
+GravadoraAlvo ← σ Nome_Emp = 'Sol Nascente Discos' (Empresa_Musical)
+ArtistasGrav  ← Artista ⋈ Gravadora
+ContratoGrav  ← ArtistasGrav
+                    ⋈[ArtistasGrav.ID_Gravadora = GravadoraAlvo.ID_Empresa]
+                GravadoraAlvo
+Resultado     ← π Nome_Artistico, Nome_Emp (ContratoGrav)
 ```
 
 ---
@@ -244,8 +249,8 @@ A condição `ID_Artista1 < ID_Artista2` evita pares repetidos e o par de um art
 | Seleção (σ) | 3, 4, 5, 6, 7 |
 | Projeção (π) | 1 a 12 |
 | Junção θ | 12 |
-| Equi-junção | 1, 2, 4, 7, 9 |
-| Junção natural | 1, 2, 4, 6, 7, 8, 9, 10, 11, 12 |
+| Equi-junção | 1, 2, 4, 5, 7, 9 |
+| Junção natural | 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 |
 | Junção externa (⟕) | 10 |
 | Divisão (÷) | 4 |
 | Atribuição de nome a relações (←) | 1 a 12 |
