@@ -1,12 +1,12 @@
 SET client_encoding = 'UTF8';
 
 -- ================================================================
--- E5 - Consultas SQL (Seção 6 do relatório)
+-- E5/E6 - Consultas SQL (Seção 6 do relatório)
 -- Sistema de Gestão de Streaming de Músicas - DCC 060 - Grupo 16
--- Base: a da E4 (01_esquema.sql + 02_carga.sql), PostgreSQL.
+-- Base: 01_esquema.sql + 02_carga.sql (PostgreSQL 16.15).
 --
 -- Cobertura dos requisitos mínimos:
---   Mínimo de 12 consultas ......... 17 consultas
+--   Mínimo de 12 consultas ......... 18 consultas
 --   Junção em quatro formas ........ 13 a 16 (produto cartesiano com WHERE,
 --                                    INNER JOIN ... ON, EXISTS e IN)
 --   Junção externa ................. 2 (LEFT), 3 (RIGHT) e 4 (FULL OUTER)
@@ -14,21 +14,26 @@ SET client_encoding = 'UTF8';
 --   Divisão ........................ 6 (dois NOT EXISTS aninhados)
 --   GROUP BY com HAVING ............ 8 e 17
 --   Subconsulta correlacionada ..... 6, 9 e 10
---   Retorna ao menos uma linha ..... todas, conferido sobre a carga da E4
---
--- A linha "Esperado" de cada consulta traz o número de linhas obtido sobre
--- a base carregada pelo 02_carga.sql.
+--   Retorna ao menos uma linha ..... todas, conferido sobre a carga
 -- ================================================================
 
 -- ----------------------------------------------------------------
 -- Consulta 1 - INNER JOIN
--- Pergunta: Liste o nome de cada música que pertence a um álbum e o nome do álbum ao qual ela pertence.
--- Recursos: INNER JOIN entre musica e lancamento (musica.id_album referencia album, que por sua vez é lancamento).
--- Esperado: 239.995 linhas.
+-- Pergunta: Liste as músicas pertencentes a álbuns do gênero 'Rock' lançados em 2025 com duração superior a 400 segundos, exibindo música, duração, posição na tracklist e nome do álbum.
+-- Recursos: INNER JOIN entre musica, lancamento e genero_musical, com filtro seletivo e ordenação.
 -- ----------------------------------------------------------------
-SELECT m.nome_musica, l.nome_lancamento
+SELECT m.nome_musica,
+       m.duracao,
+       m.posicao_album,
+       l.nome_lancamento AS album,
+       l.ano_lancamento
 FROM musica m
-INNER JOIN lancamento l ON l.id_lancamento = m.id_album;
+INNER JOIN lancamento l ON l.id_lancamento = m.id_album
+INNER JOIN genero_musical gm ON gm.id_genero = m.id_genero
+WHERE gm.nome_gen = 'Rock'
+  AND l.ano_lancamento = 2025
+  AND m.duracao > 400
+ORDER BY l.nome_lancamento, m.posicao_album;
 
 -- ----------------------------------------------------------------
 -- Consulta 2 - LEFT JOIN
@@ -55,13 +60,23 @@ RIGHT JOIN artista a ON a.id_artista = mac.id_artista;
 
 -- ----------------------------------------------------------------
 -- Consulta 4 - FULL OUTER JOIN
--- Pergunta: Faça uma junção completa entre artista e gravadora para listar todos os registros de ambos os lados, mesmo os que não têm correspondência.
--- Recursos: FULL OUTER JOIN. Os artistas sem contrato aparecem com a gravadora NULL; uma gravadora sem artistas apareceria com o artista NULL.
--- Esperado: 3.000 linhas.
+-- Pergunta: Para artistas que buscam serviços de gravação e produção, quais empresas musicais atuam como gravadora, como produtora ou em ambos os papéis, informando seu estúdio e sua assinatura estética?
+-- Recursos: FULL OUTER JOIN entre gravadora e produtora (especializações sobrepostas de empresa_musical).
+-- Esperado: 20 linhas (empresas 1 a 20).
 -- ----------------------------------------------------------------
-SELECT a.id_artista, a.nome_artistico, g.id_gravadora, g.estudio
-FROM artista a
-FULL OUTER JOIN gravadora g ON g.id_gravadora = a.id_gravadora;
+SELECT em.id_empresa,
+       em.nome_emp,
+       g.estudio,
+       p.assinatura_est,
+       CASE
+           WHEN g.id_gravadora IS NOT NULL AND p.id_produtora IS NOT NULL THEN 'Gravadora e Produtora'
+           WHEN g.id_gravadora IS NOT NULL THEN 'Somente Gravadora'
+           ELSE 'Somente Produtora'
+       END AS atuacao
+FROM gravadora g
+FULL OUTER JOIN produtora p ON p.id_produtora = g.id_gravadora
+INNER JOIN empresa_musical em ON em.id_empresa = COALESCE(g.id_gravadora, p.id_produtora)
+ORDER BY em.id_empresa;
 
 -- ----------------------------------------------------------------
 -- Consulta 5 - IN e NOT IN (diferença)
@@ -172,14 +187,15 @@ WHERE l.id_lancamento IN (
 
 -- ----------------------------------------------------------------
 -- Consulta 12 - FILTRO COM DATAS
--- Pergunta: Liste o nome e o ano de lançamento dos álbuns lançados nos últimos 5 anos, do mais recente para o mais antigo.
--- Recursos: Filtro por faixa de anos com BETWEEN e ORDER BY. Ano fixo de referência: 2025, o último ano com lançamentos na base; janela de 2021 a 2025.
--- Esperado: 2.170 linhas.
+-- Pergunta: Liste o nome e o ano de lançamento dos álbuns lançados nos últimos 5 anos em relação à data corrente, do mais recente para o mais antigo.
+-- Recursos: Filtro dinâmico por faixa de anos com BETWEEN usando EXTRACT(YEAR FROM CURRENT_DATE) e ORDER BY.
+-- Esperado: 1.736 linhas (considerando o ano corrente 2026: janela 2022 a 2026).
 -- ----------------------------------------------------------------
 SELECT l.nome_lancamento, l.ano_lancamento
 FROM lancamento l
 INNER JOIN album alb ON alb.id_album = l.id_lancamento
-WHERE l.ano_lancamento BETWEEN 2021 AND 2025
+WHERE l.ano_lancamento BETWEEN EXTRACT(YEAR FROM CURRENT_DATE)::INTEGER - 4
+                           AND EXTRACT(YEAR FROM CURRENT_DATE)::INTEGER
 ORDER BY l.ano_lancamento DESC, l.nome_lancamento;
 
 -- ----------------------------------------------------------------
@@ -248,3 +264,19 @@ FROM genero_musical g
 INNER JOIN musica m ON m.id_genero = g.id_genero
 GROUP BY g.id_genero, g.nome_gen
 HAVING COUNT(*) > 12500;
+
+-- ----------------------------------------------------------------
+-- Consulta 18 - HISTÓRICO DE REPRODUÇÃO POR MÚSICA (beneficiada por índice)
+-- Pergunta: Liste as últimas 10 reproduções registradas para a música de ID 2, mostrando o apelido do ouvinte, o nome da música e a data/hora.
+-- Recursos: INNER JOIN entre reproducao, ouvinte e musica com filtro seletivo em tabela de 200.000 linhas e ORDER BY DESC LIMIT.
+-- Esperado: 1 linha.
+-- ----------------------------------------------------------------
+SELECT o.apelido,
+       m.nome_musica,
+       r.data_hora
+FROM reproducao r
+INNER JOIN ouvinte o ON o.id_ouvinte = r.id_ouvinte
+INNER JOIN musica m ON m.id_musica = r.id_musica
+WHERE r.id_musica = 2
+ORDER BY r.data_hora DESC
+LIMIT 10;
