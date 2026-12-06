@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Consulta Parametrizada de Músicas e Álbuns (RF11)</h2>
+<p>Filtre por título da faixa/álbum, nome do artista/compositor, gênero ou duração mínima (máximo de 100 resultados exibidos).</p>
+
+<form method="get">
+  <div class="grid">
+    <div>
+      <label for="titulo">Título (música ou álbum)</label>
+      <input id="titulo" name="titulo" type="text" value="{{ filtros.titulo }}" placeholder="Ex.: Die Lit ou Maré" />
+    </div>
+    <div>
+      <label for="artista">Artista ou compositor</label>
+      <input id="artista" name="artista" type="text" value="{{ filtros.artista }}" placeholder="Ex.: Luz Azul" />
+    </div>
+    <div>
+      <label for="id_genero">Gênero musical</label>
+      <select id="id_genero" name="id_genero">
+        <option value="">Todos</option>
+        {% for g in generos %}
+          <option value="{{ g.id_genero }}" {% if filtros.id_genero == g.id_genero|string %}selected{% endif %}>
+            {{ g.nome_gen }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="duracao_min">Duração mínima (segundos)</label>
+      <input id="duracao_min" name="duracao_min" type="number" min="0" value="{{ filtros.duracao_min }}" placeholder="Ex.: 300" />
+    </div>
+  </div>
+  <button type="submit">Buscar</button>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Música</th>
+      <th>Duração (s)</th>
+      <th>Ano</th>
+      <th>Gênero</th>
+      <th>Álbum</th>
+      <th>Posição</th>
+      <th>Artistas</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in resultados %}
+      <tr>
+        <td>{{ r.id_musica }}</td>
+        <td>{{ r.nome_musica }}</td>
+        <td>{{ r.duracao }}</td>
+        <td>{{ r.ano_lancamento }}</td>
+        <td>{{ r.genero }}</td>
+        <td>{{ r.album }}</td>
+        <td>{{ r.posicao_album if r.posicao_album is not none else '-' }}</td>
+        <td>{{ r.artistas }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8">Nenhuma faixa encontrada para os filtros informados.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

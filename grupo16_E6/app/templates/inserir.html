@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Cadastro de Música (RF04, RF05, RF06, RF07)</h2>
+<p>
+  Preenche <code>musica</code>, <code>musica_artista_posse</code> e <code>musica_artista_composicao</code>.
+  Ao vincular a um álbum, os gatilhos <strong>RN01</strong>, <strong>RN03</strong>, <strong>RN04</strong> e <strong>RN05</strong> são validados automaticamente pelo PostgreSQL.
+</p>
+
+<form method="post">
+  <div class="grid">
+    <div>
+      <label for="nome_musica">Nome da música *</label>
+      <input id="nome_musica" name="nome_musica" type="text" required placeholder="Ex.: Faixa Demo" />
+    </div>
+    <div>
+      <label for="duracao">Duração (segundos) *</label>
+      <input id="duracao" name="duracao" type="number" min="1" required value="210" />
+    </div>
+    <div>
+      <label for="ano_lancamento">Ano de lançamento *</label>
+      <input id="ano_lancamento" name="ano_lancamento" type="number" min="1900" required value="1981" />
+    </div>
+    <div>
+      <label for="id_genero">Gênero musical *</label>
+      <select id="id_genero" name="id_genero" required>
+        {% for g in generos %}
+          <option value="{{ g.id_genero }}">{{ g.nome_gen }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="id_album">Álbum (opcional — deixe vazio para faixa avulsa)</label>
+      <select id="id_album" name="id_album">
+        <option value="">-- Sem álbum (avulsa/single) --</option>
+        {% for alb in albuns %}
+          <option value="{{ alb.id_lancamento }}">
+            #{{ alb.id_lancamento }} - {{ alb.nome_lancamento }} ({{ alb.ano_lancamento }}, {{ alb.numero_musicas }} faixas)
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="posicao_album">Posição no álbum (obrigatória se houver álbum)</label>
+      <input id="posicao_album" name="posicao_album" type="number" min="1" placeholder="Ex.: 10 para o álbum #1" />
+    </div>
+    <div>
+      <label for="id_artista">Artista principal *</label>
+      <select id="id_artista" name="id_artista" required>
+        {% for a in artistas %}
+          <option value="{{ a.id_artista }}">{{ a.nome_artistico }} (ID {{ a.id_artista }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="id_compositor">Compositor *</label>
+      <select id="id_compositor" name="id_compositor" required>
+        {% for a in artistas %}
+          <option value="{{ a.id_artista }}">{{ a.nome_artistico }} (ID {{ a.id_artista }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <button type="submit">Cadastrar Música</button>
+</form>
+{% endblock %}
